@@ -1,23 +1,24 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <groupId>eu.pm.validation</groupId>
     <artifactId>notBlank</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <url>https://gitlab.com/mt4321138/validation/notBlank#notBlank</url>
+    <url>https://gitlab.com/mt4321138/validation/notblank#notBlank</url>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.source>25</maven.compiler.source>
-        <maven.compiler.target>25</maven.compiler.target>
+        <!-- javac option "release 25": language level, class file version and the JDK 25 API in one,
+             so a build on a newer JDK can't use APIs that don't exist on 25 -->
+        <maven.compiler.release>25</maven.compiler.release>
+        <validation-commons.version>0.1.0</validation-commons.version>
     </properties>
 
     <!-- required by mvn-release (maven-release-plugin pushes the release commits + tag here) -->
     <scm>
-        <connection>scm:git:https://gitlab.com/mt4321138/validation/notBlank.git</connection>
-        <developerConnection>scm:git:https://gitlab.com/mt4321138/validation/notBlank.git</developerConnection>
-        <url>https://gitlab.com/mt4321138/validation/notBlank</url>
+        <connection>scm:git:https://gitlab.com/mt4321138/validation/notblank.git</connection>
+        <developerConnection>scm:git:https://gitlab.com/mt4321138/validation/notblank.git</developerConnection>
+        <url>https://gitlab.com/mt4321138/validation/notblank</url>
         <tag>HEAD</tag>
     </scm>
 
@@ -32,12 +33,26 @@
         </snapshotRepository>
     </distributionManagement>
 
+    <repositories>
+        <repository>
+            <id>gitlab-validation</id>
+            <url>https://gitlab.com/api/v4/groups/121471238/-/packages/maven</url>
+        </repository>
+    </repositories>
+
     <dependencies>
+        <!-- runtime: ValidatorService, ValidatorProvider and the registry; users get it transitively -->
         <dependency>
-            <groupId>org.antlr</groupId>
-            <artifactId>ST4</artifactId>
-            <version>4.3.4</version>
-            <scope>compile</scope>
+            <groupId>eu.pm.validation</groupId>
+            <artifactId>validation-api</artifactId>
+            <version>${validation-commons.version}</version>
+        </dependency>
+        <!-- compile time: the shared processor base and its template engine (ST4 + antlr-runtime).
+             Bundled into this jar by maven-shade-plugin, relocated, and removed from the installed pom -->
+        <dependency>
+            <groupId>eu.pm.validation</groupId>
+            <artifactId>validation-processor</artifactId>
+            <version>${validation-commons.version}</version>
         </dependency>
 
 
@@ -46,27 +61,121 @@
         -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-engine</artifactId>
-            <version>5.9.1</version>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.13.1</version>
             <scope>test</scope>
         </dependency>
+        <!-- runs notBlankProcessor on in-memory sources and asserts on the result -->
         <dependency>
-            <groupId>commons-io</groupId>
-            <artifactId>commons-io</artifactId>
-            <version>2.16.1</version>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-api</artifactId>
-            <version>5.9.1</version>
+            <groupId>com.google.testing.compile</groupId>
+            <artifactId>compile-testing</artifactId>
+            <version>0.21.0</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
     <build>
         <plugins>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.15.0</version>
+                <configuration>
+                    <!-- don't run this jar's own processor while compiling it: javac would find
+                         META-INF/services/javax.annotation.processing.Processor in target/classes
+                         before notBlankProcessor itself is compiled -->
+                    <proc>none</proc>
+                </configuration>
+            </plugin>
+            <!-- stable JPMS name for the automatic module, instead of one derived from the jar's file name -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.2</version>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Automatic-Module-Name>eu.pm.validation.notblank</Automatic-Module-Name>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+            </plugin>
+            <!-- bundles validation-processor, ST4 and antlr-runtime into notBlank's jar under
+                 eu.pm.validation.notblank.shaded, so users need a single annotationProcessorPaths
+                 entry and two validators built on different commons versions can't clash -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.6.0</version>
+                <dependencies>
+                    <!-- reads Java 25 class files (3.6.0 ships ASM 9.7) -->
+                    <dependency>
+                        <groupId>org.ow2.asm</groupId>
+                        <artifactId>asm</artifactId>
+                        <version>9.8</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.ow2.asm</groupId>
+                        <artifactId>asm-commons</artifactId>
+                        <version>9.8</version>
+                    </dependency>
+                </dependencies>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <artifactSet>
+                                <includes>
+                                    <include>eu.pm.validation:validation-processor</include>
+                                    <include>org.antlr:ST4</include>
+                                    <include>org.antlr:antlr-runtime</include>
+                                </includes>
+                            </artifactSet>
+                            <relocations>
+                                <relocation>
+                                    <pattern>eu.pm.validation.processor</pattern>
+                                    <shadedPattern>eu.pm.validation.notblank.shaded.processor</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>org.stringtemplate</pattern>
+                                    <shadedPattern>eu.pm.validation.notblank.shaded.org.stringtemplate</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>org.antlr</pattern>
+                                    <shadedPattern>eu.pm.validation.notblank.shaded.org.antlr</shadedPattern>
+                                </relocation>
+                            </relocations>
+                            <filters>
+                                <!-- the bundled jars' own metadata; notBlank's manifest and pom.properties stay -->
+                                <filter>
+                                    <artifact>org.antlr:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/maven/**</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>eu.pm.validation:validation-processor</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/maven/**</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                            </transformers>
+                            <dependencyReducedPomLocation>${project.build.directory}/dependency-reduced-pom.xml</dependencyReducedPomLocation>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -81,7 +190,7 @@
                         </goals>
                     </execution>
                 </executions>
-            </plugin> 
+            </plugin>
         </plugins>
     </build>
 </project>

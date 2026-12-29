@@ -1,0 +1,66 @@
+include:
+  - component: $CI_SERVER_FQDN/to-be-continuous/maven/gitlab-ci-maven@5.2.0
+    inputs:
+      image: maven:3.9.11-eclipse-temurin-25-noble
+      deploy-enabled: true
+  # semantic-release computes the next semver from conventional commits (feat: -> minor,
+  # fix: -> patch, feat!/BREAKING CHANGE -> major; chore:/doc:/build: alone -> no release). Only
+  # its info job runs: the manual mvn-release job on main then releases that version
+  # (release:prepare commits + tags), and the tag pipeline's mvn-deploy-release publishes the jar.
+  # Needs CI variables: GITLAB_TOKEN (semrel), GIT_USER_NAME + GIT_PASSWORD (release push).
+  - component: $CI_SERVER_FQDN/to-be-continuous/semantic-release/gitlab-ci-semrel@4.3.1
+    inputs:
+      info-on: prod
+      release-disabled: true
+      commit-spec: conventionalcommits
+
+variables:
+  MAVEN_OPTS: >-
+    -Dhttps.protocols=TLSv1.2
+    -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
+    -Dorg.slf4j.simpleLogger.showDateTime=true
+    -Djava.awt.headless=true
+
+  MAVEN_CLI_OPTS: >-
+    --batch-mode
+    --errors
+    --fail-at-end
+    --show-version
+    --no-transfer-progress
+    -DinstallAtEnd=false
+    -DdeployAtEnd=false
+
+cache:
+  paths:
+    - .m2/repository
+
+stages:
+  - build
+  - publish
+  - test
+
+# GitLab release for each tag pushed by mvn-release (semantic-release's own job is disabled, and
+# it is what would otherwise create the GitLab release). Notes list the feat:/fix: commits since
+# the previous tag.
+gitlab-release:
+  stage: publish
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  variables:
+    GIT_DEPTH: "0"   # full history + tags, to find the previous tag
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - command -v git >/dev/null || apk add --no-cache git
+    - PREV=$(git describe --tags --abbrev=0 "${CI_COMMIT_TAG}^" 2>/dev/null || true)
+    - |
+      {
+        echo "## ${CI_COMMIT_TAG}"
+        echo
+        git log --format='- %s (%h)' ${PREV:+$PREV..}"$CI_COMMIT_TAG" \
+          | grep -E '^- (feat|fix)(\([^)]*\))?!?:' || echo "- no feat/fix commits"
+      } > release-notes.md
+    - cat release-notes.md
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: $CI_COMMIT_TAG
+    description: ./release-notes.md
