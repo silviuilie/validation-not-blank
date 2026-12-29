@@ -4,16 +4,17 @@
 
 ## Active
 
-- [ ] **T-023 Publish the first notBlank release** - release
-  - verify: manual: a notBlank release is in the GitLab package registry and resolves from a clean ~/.m2
-  - notes: Never released so far. Needs CI variables GITLAB_TOKEN, GIT_USER_NAME, GIT_PASSWORD on the notblank project (or group). Decide the first version (README shows 0.0.1-SNAPSHOT; update it with the release).
-  - added: 2026-12-29 by claude
-
 ## Waiting On
 
 ## Someday
 
 ## Done
+
+- [x] ~~**T-023 Publish the first notBlank release**~~ (2026-12-29) - release
+  - verify: manual: a notBlank release is in the GitLab package registry and resolves from a clean ~/.m2
+  - notes: Never released so far. Needs CI variables GITLAB_TOKEN, GIT_USER_NAME, GIT_PASSWORD on the notblank project (or group). Decide the first version (README shows 0.0.1-SNAPSHOT; update it with the release).
+  - added: 2026-12-29 by claude
+  - confirmed: manual by user 2026-12-29
 
 - [x] ~~**T-019 Make notBlank and notnull usable in the same project**~~ (2026-12-29) - design
   - verify: manual: a consumer module depending on both notnull and notBlank, with a record using @notNull and @notBlank, compiles and both validations run
