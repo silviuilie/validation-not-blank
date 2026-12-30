@@ -10,6 +10,12 @@
 
 ## Done
 
+- [x] ~~**T-024 Upgrade to the commons release without StringTemplate**~~ (2026-12-29) - build
+  - verify: repo: ! grep -q 'org.antlr' pom.xml
+  - verify: repo: ! grep -q 'and StringTemplate' README.md
+  - notes: Moved to commons 0.2.0: no StringTemplate or antlr in the jar (470 KB to about 21 KB), and validate returns a read-only list.
+  - added: 2026-12-29 by claude
+
 - [x] ~~**T-023 Publish the first notBlank release**~~ (2026-12-29) - release
   - verify: manual: a notBlank release is in the GitLab package registry and resolves from a clean ~/.m2
   - notes: Never released so far. Needs CI variables GITLAB_TOKEN, GIT_USER_NAME, GIT_PASSWORD on the notblank project (or group). Decide the first version (README shows 0.0.1-SNAPSHOT; update it with the release).

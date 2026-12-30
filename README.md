@@ -56,8 +56,8 @@ enable the annotation processor (since JDK 23 javac no longer runs processors it
 
 ```
 
-The processor's own dependencies (the shared processor base and StringTemplate)
-are bundled inside the notBlank jar, so this one entry is enough.
+The shared processor base is bundled inside the notBlank jar, so this one entry is
+enough.
 (without Maven: `javac --processor-path notBlank.jar:validation-api.jar ...`)
 
 mark your record components (or constructor parameters) with `@notBlank`
@@ -91,3 +91,7 @@ import eu.pm.validation.ValidatorServiceRegistry;
         System.out.println(errors);   // [firstName must not be blank, address is required]
         
 ```
+
+## Contributing
+
+Building, commit messages and releases: see [CONTRIBUTING.md](CONTRIBUTING.md).
